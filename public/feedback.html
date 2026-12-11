@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>Feedbackbeheer — Fake Artist</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .admin-shell {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    .admin-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .admin-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+    }
+    .filter-pills button.active {
+      background: var(--pink);
+      color: #fff;
+      border-color: var(--pink);
+    }
+    .fb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .fb-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+    }
+    .fb-card.verwerkt {
+      opacity: 0.72;
+      background: #fafafa;
+    }
+    .fb-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .pill {
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+    }
+    .pill-nieuw {
+      background: #fff0f7;
+      color: var(--pink);
+    }
+    .pill-verwerkt {
+      background: #eafaf0;
+      color: #15803d;
+    }
+    .pill-type {
+      background: #eef0f6;
+      color: #363c4e;
+    }
+    .fb-msg {
+      margin: 8px 0 10px;
+      white-space: pre-wrap;
+      font-size: 0.96rem;
+    }
+    .fb-context {
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: #f7f8fb;
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .fb-actions {
+      display: flex;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-shell">
+    <div class="admin-header">
+      <div>
+        <h1 style="text-align:left; font-size:1.5rem; margin-bottom:4px;">Feedbackbeheer</h1>
+        <p class="muted" style="text-align:left; margin:0;">Alle feedback wordt bewaard in <code>feedback.json</code> in de datamap van de server.</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-download-csv" class="btn-outline btn-sm">Download CSV (Excel)</button>
+        <a href="/" class="btn-primary btn-sm" style="text-decoration:none; display:inline-flex; align-items:center;">Terug naar spel</a>
+      </div>
+    </div>
+
+    <div class="admin-toolbar">
+      <div class="filter-pills">
+        <button type="button" class="btn-outline btn-sm active" data-filter="">Alles (<span id="count-all">0</span>)</button>
+        <button type="button" class="btn-outline btn-sm" data-filter="nieuw">Nieuw (<span id="count-new">0</span>)</button>
+        <button type="button" class="btn-outline btn-sm" data-filter="verwerkt">Verwerkt (<span id="count-done">0</span>)</button>
+      </div>
+      <button type="button" id="btn-refresh" class="btn-ghost btn-sm">Vernieuwen</button>
+    </div>
+
+    <div id="admin-error" class="alert-box alert-error hidden"></div>
+    <div id="fb-list" class="fb-list"></div>
+  </div>
+
+  <script src="/js/feedback-admin.js"></script>
+</body>
+</html>

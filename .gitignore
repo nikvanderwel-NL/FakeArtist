@@ -1,0 +1,7 @@
+﻿node_modules/
+# Spelers- en feedbackgegevens nooit in git
+data/
+*.tmp
+.env
+.env.*
+.DS_Store

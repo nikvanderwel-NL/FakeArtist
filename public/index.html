@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>Fake Artist</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#e4007f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Fake Artist">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-icon-180x180.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Bovenbalk met verbindingsstatus & feedbackknop -->
+    <header class="topbar">
+      <div id="connection-badge" class="connection-badge hidden" aria-live="polite">
+        <span class="dot"></span>
+        <span id="connection-text">Verbonden</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btn-open-rules" class="btn-ghost btn-sm">Spelregels</button>
+        <button type="button" id="btn-open-feedback" class="btn-ghost btn-sm">Feedback geven</button>
+      </div>
+    </header>
+
+    <!-- Meldingen / Toast -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <main class="card-main">
+      <!-- 1. STARTMENU -->
+      <section id="view-start" class="view">
+        <div id="resume-banner" class="resume-banner hidden">
+          <div class="resume-text">
+            <strong>Actieve kamer gevonden!</strong>
+            <span id="resume-details"></span>
+          </div>
+          <div class="resume-actions">
+            <button type="button" id="btn-resume-room" class="btn-primary btn-sm">Terug naar kamer</button>
+            <button type="button" id="btn-abandon-room" class="btn-outline btn-sm">Verlaten</button>
+          </div>
+        </div>
+
+        <h1 class="app-title">Fake Artist</h1>
+        <p class="subtitle">Tekenspel zonder spelleider — iedereen tekent mee!</p>
+        <svg class="logo" viewBox="0 0 240 120" role="img" aria-label="Fake Artist logo">
+          <rect x="4" y="4" width="232" height="112" rx="22" fill="#fff0f7" stroke="#1e2026" stroke-width="4"/>
+          <path d="M30 86 C 52 30, 78 30, 92 62 S 132 98, 150 52" fill="none" stroke="#e4007f" stroke-width="9" stroke-linecap="round"/>
+          <path d="M44 96 C 70 80, 96 100, 120 88" fill="none" stroke="#2563eb" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 12"/>
+          <circle cx="106" cy="44" r="7" fill="#f59e0b" stroke="#1e2026" stroke-width="3"/>
+          <g transform="rotate(38 186 60)">
+            <rect x="178" y="10" width="16" height="62" rx="6" fill="#facc15" stroke="#1e2026" stroke-width="4"/>
+            <rect x="176" y="70" width="20" height="14" rx="3" fill="#cbd5e1" stroke="#1e2026" stroke-width="4"/>
+            <path d="M176 84 L196 84 L192 104 Q186 114 180 104 Z" fill="#e4007f" stroke="#1e2026" stroke-width="4" stroke-linejoin="round"/>
+          </g>
+          <text x="196" y="34" font-size="26" font-weight="900" fill="#1e2026" font-family="Arial, sans-serif">?</text>
+        </svg>
+
+        <div class="stack-buttons">
+          <button type="button" id="btn-go-create" class="btn-primary btn-lg">Nieuw spel starten</button>
+          <button type="button" id="btn-go-join" class="btn-secondary btn-lg">Deelnemen aan kamer</button>
+        </div>
+      </section>
+
+      <!-- 2. KAMER AANMAKEN -->
+      <section id="view-create" class="view hidden">
+        <h2>Nieuwe kamer maken</h2>
+        <p class="muted">Kies je spelersnaam om een nieuwe 5-cijferige kamercode te openen.</p>
+
+        <form id="form-create" class="form-stack" autocomplete="off">
+          <label for="create-player-name" class="field-label">Jouw naam</label>
+          <input type="text" id="create-player-name" maxlength="24" placeholder="Bijv. Nik" required>
+
+          <div id="create-error" class="alert-box alert-error hidden"></div>
+
+          <div class="button-row">
+            <button type="submit" class="btn-primary">Kamer aanmaken</button>
+            <button type="button" class="btn-outline btn-back-start">Terug</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 3. DEELNEMEN AAN KAMER -->
+      <section id="view-join" class="view hidden">
+        <h2>Deelnemen aan kamer</h2>
+        <p class="muted">Vul de 5-cijferige kamercode en jouw naam in.</p>
+
+        <form id="form-join" class="form-stack" autocomplete="off">
+          <div id="join-code-group">
+            <label for="join-access-code" class="field-label">Kamercode (5 cijfers)</label>
+            <input type="text" id="join-access-code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Bijv. 48291" required>
+          </div>
+
+          <div>
+            <label for="join-player-name" class="field-label">Jouw naam</label>
+            <input type="text" id="join-player-name" maxlength="24" placeholder="Bijv. Nik" required>
+          </div>
+
+          <div id="join-error" class="alert-box alert-error hidden"></div>
+
+          <!-- Slimme duplicaat-oplosser als jouw naam al in de kamer zit -->
+          <div id="reclaim-prompt" class="reclaim-box hidden">
+            <p id="reclaim-message"></p>
+            <div class="button-row">
+              <button type="button" id="btn-confirm-reclaim" class="btn-primary">Ja, neem mijn plek over</button>
+              <button type="button" id="btn-cancel-reclaim" class="btn-outline">Andere naam kiezen</button>
+            </div>
+          </div>
+
+          <div class="button-row" id="join-submit-row">
+            <button type="submit" class="btn-primary">Deelnemen</button>
+            <button type="button" class="btn-outline btn-back-start">Terug</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 4. WACHTKAMER / LOBBY -->
+      <section id="view-lobby" class="view hidden">
+        <h2>Wachten op spelers...</h2>
+
+        <!-- Puntentelling na afloop van een ronde (optioneel) -->
+        <div id="score-panel" class="score-panel hidden">
+          <h3>Uitslag ronde <span id="score-round-number"></span></h3>
+          <p id="score-reveal" class="score-reveal"></p>
+
+          <p id="score-wait-info" class="score-info hidden"></p>
+
+          <div id="score-host-form">
+          <div id="score-outcome-group" class="score-outcome-group">
+            <p id="score-question" class="score-question">De Fake Artist heeft…</p>
+            <div class="score-outcome">
+              <button type="button" class="score-outcome-btn is-win" data-outcome="escaped" aria-pressed="false">Gewonnen</button>
+              <button type="button" class="score-outcome-btn is-lose" data-outcome="caught" aria-pressed="false">Verloren</button>
+            </div>
+            <p class="score-outcome-context">
+              <strong>Gewonnen:</strong> niet geraden óf raadde het woord.<br>
+              <strong>Verloren:</strong> ontmaskerd én het woord niet geraden.
+            </p>
+          </div>
+
+          <div id="score-caught-options" class="score-sub hidden">
+            <span id="score-correct-label" class="field-label">Wie wees de Fake Artist goed aan? (+1 punt)</span>
+            <div id="score-player-checks" class="score-player-checks"></div>
+          </div>
+          <p id="score-escaped-info" class="score-sub score-info hidden"></p>
+
+          <div class="button-row">
+            <button type="button" id="btn-score-submit" class="btn-primary" disabled>Punten toekennen</button>
+            <button type="button" id="btn-score-skip" class="btn-outline">Overslaan</button>
+          </div>
+          </div>
+        </div>
+        <div id="score-result" class="score-result hidden"></div>
+
+        <div class="code-card">
+          <div class="code-label">Kamercode</div>
+          <div id="lobby-access-code" class="code-digits">-----</div>
+          <div class="share-bar">
+            <button type="button" id="btn-copy-link" class="btn-chip" title="Kopieer uitnodigingslink">
+              <img src="/icons/copy.svg" alt="" class="icon-inline"> Kopieer link
+            </button>
+            <button type="button" id="btn-toggle-qr" class="btn-chip" title="Toon QR-code">
+              <img src="/icons/qrcode.svg" alt="" class="icon-inline"> QR-code
+            </button>
+          </div>
+
+          <div id="qr-panel" class="qr-panel hidden">
+            <div id="qr-svg-holder" class="qr-svg-holder"></div>
+            <a id="qr-direct-link" href="#" class="qr-link-text"></a>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <h3><span id="lobby-list-title">Spelers in kamer</span> (<span id="lobby-player-count">0</span>)</h3>
+            <button type="button" id="btn-reset-scores" class="btn-link hidden">Punten op 0</button>
+          </div>
+          <ol id="lobby-player-list" class="player-list"></ol>
+
+          <!-- Inline naam wijzigen zonder de kamer te verlaten -->
+          <form id="form-rename" class="inline-rename hidden" autocomplete="off">
+            <input type="text" id="rename-input" maxlength="24" placeholder="Nieuwe naam">
+            <button type="submit" class="btn-primary btn-sm">Opslaan</button>
+            <button type="button" id="btn-cancel-rename" class="btn-outline btn-sm">Annuleren</button>
+          </form>
+          <p id="lobby-player-hint" class="hint-text"></p>
+        </div>
+
+        <div class="section-block">
+          <h3>Spelopties &amp; Varianten <span class="badge-optional">Optioneel</span></h3>
+          <div class="variants-list">
+            <label class="variant-item">
+              <input type="checkbox" id="var-only-start-player">
+              <div>
+                <strong>Alleen startspeler aanwijzen (geen vaste volgorde)</strong>
+                <p>De app kiest alleen wie begint; de volgorde bepalen jullie daarna gewoon zelf aan tafel (bijv. met de klok mee).</p>
+              </div>
+            </label>
+            <label class="variant-item">
+              <input type="checkbox" id="var-all-fake">
+              <div>
+                <strong>Allemaal Fake Artists (10% kans)</strong>
+                <p>10% kans dat iedereen deze ronde Fake Artist is. Alleen te winnen als iedereen bij het stemmen naar zichzelf wijst!</p>
+              </div>
+            </label>
+            <label class="variant-item">
+              <input type="checkbox" id="var-no-fake">
+              <div>
+                <strong>Geen Fake Artist (10% kans)</strong>
+                <p>10% kans dat er géén Fake Artist meedoet. Alleen te winnen als iedereen zijn vinger in de lucht steekt!</p>
+              </div>
+            </label>
+            <label class="variant-item">
+              <input type="checkbox" id="var-better-start">
+              <div>
+                <strong>Betere start voor de Fake Artist</strong>
+                <p>Moet de Fake Artist als 1e beginnen? Dan heeft hij 90% kans om van startplek te wisselen met een ander.</p>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <h3>Categorieën (<span id="category-summary">alle actief</span>)</h3>
+            <button type="button" id="btn-toggle-categories" class="btn-link">Kiezen / verbergen</button>
+          </div>
+          <div id="category-drawer" class="category-drawer hidden">
+            <div class="category-quick-actions">
+              <button type="button" id="btn-cat-all" class="btn-outline btn-xs">Alles selecteren</button>
+              <button type="button" id="btn-cat-none" class="btn-outline btn-xs">Alles wissen</button>
+            </div>
+            <div id="category-grid" class="category-grid"></div>
+          </div>
+        </div>
+
+        <div id="lobby-error" class="alert-box alert-error hidden"></div>
+
+        <div class="start-actions">
+          <button type="button" id="btn-start-round" class="btn-primary btn-lg">Start spel (automatisch woord)</button>
+
+          <details class="custom-word-details">
+            <summary>Of kies zelf een geheim woord (jij bent dan Quiz Master)</summary>
+            <div class="custom-word-box">
+              <input type="text" id="custom-word-input" maxlength="60" placeholder="Geheim woord (bijv. Vuurtoren)">
+              <input type="text" id="custom-category-input" maxlength="60" placeholder="Categorie (bijv. Gebouwen)">
+              <button type="button" id="btn-start-custom" class="btn-secondary">Start met dit woord</button>
+            </div>
+          </details>
+        </div>
+
+        <div class="footer-row">
+          <button type="button" class="btn-outline btn-leave-room">Kamer verlaten</button>
+        </div>
+      </section>
+
+      <!-- 5. SPELSCHERM (RONDE BEZIG) -->
+      <section id="view-game" class="view hidden">
+        <div class="role-card">
+          <div class="role-card-top">
+            <span class="round-pill">Ronde <span id="game-round-number">1</span><span id="role-hidden-label" class="role-hidden-label hidden"> · rol verborgen</span></span>
+            <button type="button" id="btn-toggle-role" class="btn-chip">Verberg mijn rol</button>
+          </div>
+
+          <div id="role-secret-content" class="role-body">
+            <img id="role-icon" src="/img/real-artist.png" alt="Rol-icoon" class="role-avatar">
+            <div class="role-details">
+              <div id="role-headline" class="role-headline"></div>
+              <div class="word-info-grid">
+                <div class="info-pill">
+                  <span class="info-label">De categorie</span>
+                  <strong id="role-category" class="info-value">-</strong>
+                </div>
+                <div id="role-word-box" class="info-pill info-pill-highlight">
+                  <span class="info-label">Het geheime woord</span>
+                  <strong id="role-word" class="info-value">-</strong>
+                </div>
+              </div>
+              <p id="role-tip" class="role-tip"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Beurtkaart: wie is er nu aan de beurt (vaste tekenvolgorde) -->
+        <div id="turn-tracker-card" class="turn-tracker-card hidden" aria-live="polite">
+          <div class="turn-progress-row">
+            <span id="turn-lap-badge" class="turn-lap-badge">Tekenronde 1 van 2</span>
+            <span id="turn-progress-text" class="turn-progress-text">Lijn 1 van 2</span>
+          </div>
+          <div class="turn-progress-bar"><div id="turn-progress-fill" class="turn-progress-fill"></div></div>
+
+          <div class="turn-current-user">
+            <img id="turn-current-avatar" src="/img/real-artist.png" alt="" class="turn-current-avatar">
+            <div class="turn-current-meta">
+              <span class="turn-now-label">Nu aan de beurt</span>
+              <strong id="turn-current-name" class="turn-current-name">-</strong>
+              <span id="turn-next-info" class="turn-next-info"></span>
+            </div>
+          </div>
+          <div id="turn-transfer-info" class="turn-transfer-info"></div>
+        </div>
+
+        <!-- Iedereen heeft 2 lijnen gezet -->
+        <div id="turn-finished-card" class="turn-finished-card hidden" aria-live="polite">
+          <div class="turn-finished-emoji" aria-hidden="true">👉</div>
+          <strong class="turn-finished-title">Iedereen heeft 2× getekend!</strong>
+          <p>Tel samen af: <strong>3, 2, 1 — Wijs!</strong> en wijs tegelijk naar wie volgens jou de Fake Artist is.</p>
+          <button type="button" id="btn-finished-end-round" class="btn-primary btn-block">Ronde beëindigen &amp; punten geven</button>
+        </div>
+
+        <!-- Melding wanneer alleen een startspeler is geloot -->
+        <div id="start-player-only-banner" class="start-only-banner hidden"></div>
+
+        <div class="section-block">
+          <h3 id="game-list-title">Tekenvolgorde</h3>
+          <p id="game-list-hint" class="list-hint">Van boven naar beneden: zo gaat de beurt rond (2×).</p>
+          <ol id="game-player-list" class="turn-list"></ol>
+        </div>
+
+        <div class="word-feedback-row">
+          <button type="button" id="btn-report-word" class="btn-link">Onduidelijk of fout woord? Meld het via feedback</button>
+        </div>
+
+        <div class="button-row">
+          <button type="button" id="btn-end-round" class="btn-outline">Ronde beëindigen</button>
+          <button type="button" class="btn-outline btn-leave-room">Kamer verlaten</button>
+        </div>
+
+        <!-- Vaste actiebalk onderaan het scherm: beurt doorgeven (iedereen mag tikken) -->
+        <div id="turn-action-bar" class="turn-action-bar hidden">
+          <button type="button" id="btn-next-turn" class="btn-primary btn-lg btn-block btn-turn-pass">
+            Klaar! Beurt doorgeven &rarr;
+          </button>
+          <p class="turn-action-hint">Lijn getekend? Iedereen mag op deze knop tikken.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p class="footer-links">
+        <button type="button" id="btn-footer-feedback" class="btn-link">Suggestie of bug melden</button>
+      </p>
+    </footer>
+  </div>
+
+  <!-- MODAL: SPELREGELS -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="rules-title">Spelregels in 1 minuut</h2>
+        <button type="button" id="btn-close-rules" class="btn-close" aria-label="Sluiten">&times;</button>
+      </div>
+      <div class="modal-body rules-content">
+        <p><strong>Wat heb je nodig op tafel?</strong><br>
+          1 vel papier en voor elke speler een stift of pen in een <strong>eigen kleur</strong>.</p>
+
+        <ol>
+          <li><strong>Rol bekijken:</strong> Iedereen zit in dezelfde kamer in deze app. Alle echte kunstenaars zien de <em>categorie</em> én het <em>geheime woord</em>. Eén speler is de <strong>Fake Artist</strong> en ziet alleen de <em>categorie</em>!</li>
+          <li><strong>Samen tekenen (2 rondes):</strong> Op de aangegeven tekenvolgorde (of vanaf de aangewezen startspeler aan tafel) zet elke speler om de beurt <strong>één ononderbroken lijn</strong> op het papier. Het papier gaat <strong>twee keer</strong> de tafel rond (elke speler zet in totaal dus 2 lijnen). Er is geen tijdslimiet: tik na elke lijn op <strong>Klaar! Beurt doorgeven</strong> onderaan het scherm.</li>
+          <li><strong>Het dilemma:</strong> Teken duidelijk genoeg zodat andere kunstenaars zien dat jij het woord kent, maar niet zó duidelijk dat de Fake Artist raadt wat het is!</li>
+          <li><strong>Ontmaskeren:</strong> Na 2 rondes telt iedereen af: <em>"3, 2, 1 — Wijs!"</em> en wijst iedereen tegelijk naar wie volgens hen de Fake Artist is.</li>
+          <li><strong>Punten</strong> (de app houdt ze per kamer bij — na elke ronde kun je ze optioneel invullen):
+            <ul>
+              <li>Wordt de Fake Artist <strong>niet</strong> geraden, of raadt hij na ontmaskering toch het geheime woord? Dan krijgt de Fake Artist <strong>2 punten</strong> (en een eventuele Quiz Master ook <strong>2 punten</strong>). De andere spelers krijgen dan niets.</li>
+              <li>Wordt de Fake Artist ontmaskerd <strong>én</strong> raadt hij het woord niet? Dan krijgt elke speler die hem goed aanwees <strong>1 punt</strong>.</li>
+            </ul>
+          </li>
+        </ol>
+        <p class="muted">Wie als eerste <strong>5 punten</strong> haalt, wint het spel!</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FEEDBACK GEVEN -->
+  <div id="modal-feedback" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="feedback-title">Feedback geven</h2>
+        <button type="button" id="btn-close-feedback" class="btn-close" aria-label="Sluiten">&times;</button>
+      </div>
+      <form id="form-feedback" class="modal-body form-stack">
+        <p class="muted">Heb je een suggestie, een vreemd woord gezien of liep er iets vast? Laat het weten zodat we het spel kunnen verbeteren!</p>
+
+        <div>
+          <label for="fb-type" class="field-label">Onderwerp</label>
+          <select id="fb-type">
+            <option value="suggestie">Suggestie / Idee</option>
+            <option value="woord">Woord of categorie melden</option>
+            <option value="bug">Bug / Verbindingsprobleem</option>
+            <option value="algemeen">Algemene opmerking</option>
+          </select>
+        </div>
+
+        <div>
+          <span class="field-label">Beoordeling (optioneel)</span>
+          <div id="fb-stars" class="star-picker" role="radiogroup" aria-label="Beoordeling in sterren">
+            <button type="button" class="star-btn" data-rating="1" aria-label="1 ster">★</button>
+            <button type="button" class="star-btn" data-rating="2" aria-label="2 sterren">★</button>
+            <button type="button" class="star-btn" data-rating="3" aria-label="3 sterren">★</button>
+            <button type="button" class="star-btn" data-rating="4" aria-label="4 sterren">★</button>
+            <button type="button" class="star-btn" data-rating="5" aria-label="5 sterren">★</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="fb-message" class="field-label">Jouw bericht</label>
+          <textarea id="fb-message" rows="4" maxlength="1500" placeholder="Vertel kort wat er opviel of wat je graag toegevoegd ziet..." required></textarea>
+        </div>
+
+        <div>
+          <label for="fb-name" class="field-label">Naam (optioneel)</label>
+          <input type="text" id="fb-name" maxlength="40" placeholder="Je naam">
+        </div>
+
+        <div id="fb-error" class="alert-box alert-error hidden"></div>
+        <div id="fb-success" class="alert-box alert-success hidden">Bedankt! Je feedback is opgeslagen.</div>
+
+        <div class="button-row">
+          <button type="submit" id="btn-submit-feedback" class="btn-primary">Feedback versturen</button>
+          <button type="button" id="btn-cancel-feedback" class="btn-outline">Sluiten</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

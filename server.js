@@ -1,0 +1,1113 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { URL } = require('url');
+
+const wordsNl = require('./lib/words-nl');
+const { GameEngine } = require('./lib/gameEngine');
+const { FeedbackStore } = require('./lib/feedbackStore');
+const { generateQrSvg } = require('./lib/qrcodeSvg');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+function getLocalLanIp() {
+  const nets = os.networkInterfaces();
+  let fallback = null;
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      const isV4 = net.family === 'IPv4' || net.family === 4;
+      if (isV4 && !net.internal) {
+        if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(net.address)) {
+          return net.address;
+        }
+        if (!fallback) fallback = net.address;
+      }
+    }
+  }
+  return fallback;
+}
+
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(body);
+}
+
+function readJsonBody(req, maxBytes = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        const sizeErr = new Error('Verzoek is te groot.');
+        sizeErr.statusCode = 413;
+        reject(sizeErr);
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        resolve(parsed && typeof parsed === 'object' ? parsed : {});
+      } catch (err) {
+        const parseErr = new Error('Ongeldige JSON-invoer.');
+        parseErr.statusCode = 400;
+        reject(parseErr);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function isLocalAddress(remoteAddress) {
+  if (!remoteAddress) return false;
+  return (
+    remoteAddress === '127.0.0.1' ||
+    remoteAddress === '::1' ||
+    remoteAddress === '::ffff:127.0.0.1'
+  );
+}
+
+const IS_CLOUD_RUN = Boolean(process.env.K_SERVICE);
+
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function getClientIp(req, trustProxy) {
+  if (trustProxy) {
+    // Cloud Run voegt het echte client-IP als laatste toe aan X-Forwarded-For
+    const forwarded = String(req.headers['x-forwarded-for'] || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (forwarded.length > 0) return forwarded[forwarded.length - 1];
+  }
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+/**
+ * Eenvoudige in-memory rate limiter (vaste tijdvensters per sleutel).
+ * Genoeg voor één serverinstantie; let op dat spelers op hetzelfde wifi hetzelfde publieke IP delen.
+ */
+class RateLimiter {
+  constructor() {
+    this.buckets = new Map();
+  }
+
+  _bucket(key, windowMs) {
+    const now = Date.now();
+    let bucket = this.buckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      this.buckets.set(key, bucket);
+    }
+    return bucket;
+  }
+
+  isLimited(key, limit, windowMs) {
+    return this._bucket(key, windowMs).count >= limit;
+  }
+
+  hit(key, windowMs) {
+    this._bucket(key, windowMs).count++;
+  }
+
+  /** Telt de hit mee en geeft true terug als de limiet daarmee overschreden is. */
+  consume(key, limit, windowMs) {
+    const bucket = this._bucket(key, windowMs);
+    bucket.count++;
+    return bucket.count > limit;
+  }
+
+  cleanup() {
+    const now = Date.now();
+    for (const [key, bucket] of this.buckets) {
+      if (bucket.resetAt <= now) this.buckets.delete(key);
+    }
+  }
+}
+
+const TEN_MINUTES = 10 * 60 * 1000;
+const DEFAULT_RATE_LIMITS = {
+  api: { limit: 1500, windowMs: TEN_MINUTES },
+  createRoom: { limit: 30, windowMs: TEN_MINUTES },
+  join: { limit: 150, windowMs: TEN_MINUTES },
+  failedRoomLookup: { limit: 40, windowMs: TEN_MINUTES },
+  feedback: { limit: 20, windowMs: TEN_MINUTES },
+  qrcode: { limit: 120, windowMs: TEN_MINUTES },
+  failedAdmin: { limit: 20, windowMs: TEN_MINUTES }
+};
+
+function buildSecurityHeaders(req, isHttps) {
+  const rawHost = String(req.headers.host || '').toLowerCase();
+  const host = /^[a-z0-9.\-:[\]]+$/.test(rawHost) ? rawHost : '';
+  const wsSources = host ? ` wss://${host} ws://${host}` : '';
+  const headers = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Content-Security-Policy':
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+      `img-src 'self' data:; connect-src 'self'${wsSources}; font-src 'self'; ` +
+      "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+  };
+  if (isHttps) {
+    headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
+  }
+  return headers;
+}
+
+function createAppServer(options = {}) {
+  const rootDir = options.rootDir || __dirname;
+  const publicDir = path.join(rootDir, 'public');
+  const dataDir = options.dataDir || process.env.DATA_DIR || path.join(rootDir, 'data');
+
+  const adminKey = options.adminKey !== undefined ? options.adminKey : process.env.ADMIN_KEY || '';
+  // Lokale toegang zonder sleutel alleen op je eigen pc, nooit in de cloud
+  const allowLocalAdmin =
+    options.allowLocalAdmin !== undefined
+      ? Boolean(options.allowLocalAdmin)
+      : !IS_CLOUD_RUN && process.env.ALLOW_LOCAL_ADMIN !== 'false';
+  const trustProxy =
+    options.trustProxy !== undefined
+      ? Boolean(options.trustProxy)
+      : IS_CLOUD_RUN || process.env.TRUST_PROXY === 'true';
+  const exposeLanOrigin = options.exposeLanOrigin !== undefined ? Boolean(options.exposeLanOrigin) : !IS_CLOUD_RUN;
+  const rateLimits = { ...DEFAULT_RATE_LIMITS, ...(options.rateLimits || {}) };
+  const limiter = new RateLimiter();
+
+  function isAdminAuthorized(req) {
+    const provided = req.headers['x-admin-key'];
+    if (adminKey && typeof provided === 'string' && provided && safeEqual(provided, adminKey)) {
+      return true;
+    }
+    return allowLocalAdmin && !req.headers['x-forwarded-for'] && isLocalAddress(req.socket && req.socket.remoteAddress);
+  }
+
+  const engine = new GameEngine({
+    wordsList: options.wordsList || wordsNl,
+    snapshotPath:
+      options.snapshotPath !== undefined
+        ? options.snapshotPath
+        : process.env.ROOMS_SNAPSHOT_PATH || path.join(dataDir, 'rooms.json')
+  });
+
+  const feedbackStore = new FeedbackStore(
+    options.feedbackPath || path.join(dataDir, 'feedback.json')
+  );
+
+  // accessCode -> Set<{ token, send(eventName, data), ping(), close() }>
+  const sseRooms = new Map();
+  // `${accessCode}::${token}` -> timeoutId
+  const disconnectTimers = new Map();
+  const disconnectGraceMs =
+    typeof options.disconnectGraceMs === 'number' ? options.disconnectGraceMs : 4000;
+
+  function clearDisconnectTimer(accessCode, token) {
+    const key = `${accessCode}::${token}`;
+    const timer = disconnectTimers.get(key);
+    if (timer) {
+      clearTimeout(timer);
+      disconnectTimers.delete(key);
+    }
+  }
+
+  function sendSseEvent(res, eventName, data) {
+    try {
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch (_) {
+      // Verbinding is mogelijk al gesloten
+    }
+  }
+
+  function sendWsEvent(socket, eventName, data) {
+    try {
+      const payload = Buffer.from(JSON.stringify({ event: eventName, data }), 'utf8');
+      const len = payload.length;
+      let header;
+      if (len < 126) {
+        header = Buffer.from([0x81, len]);
+      } else if (len < 65536) {
+        header = Buffer.allocUnsafe(4);
+        header[0] = 0x81;
+        header[1] = 126;
+        header.writeUInt16BE(len, 2);
+      } else {
+        header = Buffer.allocUnsafe(10);
+        header[0] = 0x81;
+        header[1] = 127;
+        header.writeBigUInt64BE(BigInt(len), 2);
+      }
+      socket.write(Buffer.concat([header, payload]));
+    } catch (_) {}
+  }
+
+  function registerRealtimeClient(accessCode, token, room, player, clientEntry) {
+    clearDisconnectTimer(accessCode, token);
+    const wasOffline = !player.connected;
+    engine.setPlayerConnected(accessCode, token, true);
+
+    let roomClients = sseRooms.get(accessCode);
+    if (!roomClients) {
+      roomClients = new Set();
+      sseRooms.set(accessCode, roomClients);
+    }
+    roomClients.add(clientEntry);
+
+    // Stuur direct de actuele state naar deze speler
+    clientEntry.send('state', {
+      room: engine.serializeRoomForPlayer(room, token)
+    });
+
+    if (wasOffline) {
+      broadcastRoom(accessCode);
+    }
+
+    let cleanedUp = false;
+    return function onDisconnect() {
+      if (cleanedUp) return;
+      cleanedUp = true;
+
+      const set = sseRooms.get(accessCode);
+      if (set) {
+        set.delete(clientEntry);
+        if (set.size === 0) {
+          sseRooms.delete(accessCode);
+        }
+      }
+
+      // Check of deze speler nog een andere open verbinding heeft (bijv. na snelle tab-refresh)
+      const stillConnected =
+        sseRooms.get(accessCode) &&
+        Array.from(sseRooms.get(accessCode)).some((c) => c.token === token);
+
+      if (!stillConnected) {
+        clearDisconnectTimer(accessCode, token);
+        const timer = setTimeout(() => {
+          disconnectTimers.delete(`${accessCode}::${token}`);
+          const activeSet = sseRooms.get(accessCode);
+          const reconnectedMeanwhile =
+            activeSet && Array.from(activeSet).some((c) => c.token === token);
+          if (!reconnectedMeanwhile) {
+            const updated = engine.setPlayerConnected(accessCode, token, false);
+            if (updated) {
+              broadcastRoom(accessCode);
+            }
+          }
+        }, disconnectGraceMs);
+        timer.unref();
+        disconnectTimers.set(`${accessCode}::${token}`, timer);
+      }
+    };
+  }
+
+  function broadcastRoom(accessCode) {
+    const clients = sseRooms.get(accessCode);
+    if (!clients || clients.size === 0) return;
+    const room = engine.getRoom(accessCode);
+    if (!room) {
+      for (const client of clients) {
+        client.send('roomClosed', { accessCode });
+        client.close();
+      }
+      sseRooms.delete(accessCode);
+      return;
+    }
+
+    for (const client of clients) {
+      const payload = engine.serializeRoomForPlayer(room, client.token);
+      client.send('state', { room: payload });
+    }
+  }
+
+  function closeTokenConnections(accessCode, targetToken, eventName, payload) {
+    clearDisconnectTimer(accessCode, targetToken);
+    const clients = sseRooms.get(accessCode);
+    if (!clients) return;
+    for (const client of Array.from(clients)) {
+      if (client.token === targetToken) {
+        client.send(eventName, payload);
+        clients.delete(client);
+        client.close();
+      }
+    }
+  }
+
+  const keepAliveInterval = setInterval(() => {
+    for (const clients of sseRooms.values()) {
+      for (const client of clients) {
+        client.ping();
+      }
+    }
+  }, 15000);
+  keepAliveInterval.unref();
+
+  const cleanupInterval = setInterval(() => {
+    engine.cleanupExpiredRooms();
+    limiter.cleanup();
+  }, 10 * 60 * 1000);
+  cleanupInterval.unref();
+
+  function serveStaticFile(res, filePath) {
+    fs.stat(filePath, (err, stats) => {
+      if (err || !stats.isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Niet gevonden');
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Cache-Control': ext === '.html' || ext === '.js' || ext === '.css' ? 'no-cache' : 'public, max-age=3600'
+      });
+      fs.createReadStream(filePath).pipe(res);
+    });
+  }
+
+  const server = http.createServer(async (req, res) => {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    } catch (_) {
+      sendJson(res, 400, { error: 'Ongeldige URL.' });
+      return;
+    }
+
+    const pathname = parsedUrl.pathname;
+    const method = req.method || 'GET';
+    const clientIp = getClientIp(req, trustProxy);
+    const isHttps = trustProxy && String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+
+    const securityHeaders = buildSecurityHeaders(req, isHttps);
+    for (const name of Object.keys(securityHeaders)) {
+      res.setHeader(name, securityHeaders[name]);
+    }
+
+    function rateLimited(bucketName, { count = true } = {}) {
+      const cfg = rateLimits[bucketName];
+      if (!cfg) return false;
+      const key = `${bucketName}:${clientIp}`;
+      const limited = count
+        ? limiter.consume(key, cfg.limit, cfg.windowMs)
+        : limiter.isLimited(key, cfg.limit, cfg.windowMs);
+      if (limited) {
+        res.setHeader('Retry-After', String(Math.ceil(cfg.windowMs / 1000)));
+        sendJson(res, 429, { error: 'Te veel verzoeken achter elkaar. Probeer het over een paar minuten opnieuw.' });
+      }
+      return limited;
+    }
+
+    function recordFailedRoomLookup() {
+      const cfg = rateLimits.failedRoomLookup;
+      if (cfg) limiter.hit(`failedRoomLookup:${clientIp}`, cfg.windowMs);
+    }
+
+    try {
+      if (pathname.startsWith('/api/') && rateLimited('api')) return;
+
+      // 1. Config & LAN-informatie
+      if (method === 'GET' && pathname === '/api/config') {
+        const lanIp = exposeLanOrigin ? getLocalLanIp() : null;
+        const addr = server.address();
+        const actualPort = addr && typeof addr === 'object' ? addr.port : 3000;
+        sendJson(res, 200, {
+          categories: engine.getCategories(),
+          lanOrigin: lanIp ? `http://${lanIp}:${actualPort}` : null
+        });
+        return;
+      }
+
+      // 2. QR-code SVG
+      if (method === 'GET' && pathname === '/api/qrcode') {
+        if (rateLimited('qrcode')) return;
+        const target = parsedUrl.searchParams.get('text') || '';
+        if (!target || target.length > 106) {
+          sendJson(res, 400, { error: 'Ongeldige of te lange tekst voor QR-code.' });
+          return;
+        }
+        const svg = generateQrSvg(target, { pixelSize: 220 });
+        res.writeHead(200, {
+          'Content-Type': 'image/svg+xml; charset=utf-8',
+          'Cache-Control': 'no-store'
+        });
+        res.end(svg);
+        return;
+      }
+
+      // 3. Sessie controleren / herstellen
+      if (method === 'GET' && pathname === '/api/session') {
+        const token = parsedUrl.searchParams.get('token') || '';
+        const urlCode = (parsedUrl.searchParams.get('accessCode') || '').trim();
+
+        if (urlCode) {
+          if (rateLimited('failedRoomLookup', { count: false })) return;
+          const targetRoom = engine.getRoom(urlCode);
+          if (!targetRoom) {
+            recordFailedRoomLookup();
+            const otherSession = engine.findSessionByToken(token);
+            sendJson(res, 200, {
+              foundInUrlRoom: false,
+              urlRoomExists: false,
+              activeRoom: otherSession
+                ? {
+                    accessCode: otherSession.room.accessCode,
+                    playerName: otherSession.player.name,
+                    state: otherSession.room.state
+                  }
+                : null
+            });
+            return;
+          }
+
+          const playerInUrlRoom = targetRoom.players.find((p) => p.token === token);
+          if (playerInUrlRoom) {
+            clearDisconnectTimer(targetRoom.accessCode, token);
+            engine.setPlayerConnected(targetRoom.accessCode, token, true);
+            broadcastRoom(targetRoom.accessCode);
+            sendJson(res, 200, {
+              foundInUrlRoom: true,
+              urlRoomExists: true,
+              room: engine.serializeRoomForPlayer(targetRoom, token)
+            });
+            return;
+          }
+
+          sendJson(res, 200, {
+            foundInUrlRoom: false,
+            urlRoomExists: true,
+            accessCode: targetRoom.accessCode
+          });
+          return;
+        }
+
+        // Geen kamercode in URL: kijk of speler een actieve sessie heeft om met 1 klik te hervatten
+        const active = engine.findSessionByToken(token);
+        sendJson(res, 200, {
+          foundInUrlRoom: false,
+          activeRoom: active
+            ? {
+                accessCode: active.room.accessCode,
+                playerName: active.player.name,
+                state: active.room.state
+              }
+            : null
+        });
+        return;
+      }
+
+      // 4. Server-Sent Events (SSE) realtime kanaal
+      if (method === 'GET' && pathname === '/api/events') {
+        const accessCode = (parsedUrl.searchParams.get('accessCode') || '').trim();
+        const token = parsedUrl.searchParams.get('token') || '';
+        const room = engine.getRoom(accessCode);
+        const player = room && room.players.find((p) => p.token === token);
+
+        if (!room || !player) {
+          sendJson(res, 404, { error: 'Kamer of speler niet gevonden.' });
+          return;
+        }
+
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no'
+        });
+
+        const clientEntry = {
+          token,
+          send: (eventName, data) => sendSseEvent(res, eventName, data),
+          ping: () => {
+            try {
+              res.write(': keepalive\n\n');
+            } catch (_) {}
+          },
+          close: () => {
+            try {
+              res.end();
+            } catch (_) {}
+          }
+        };
+
+        const onDisconnect = registerRealtimeClient(accessCode, token, room, player, clientEntry);
+        req.on('close', onDisconnect);
+        return;
+      }
+
+      // 5. Kamer aanmaken
+      if (method === 'POST' && pathname === '/api/rooms/create') {
+        if (rateLimited('createRoom')) return;
+        const body = await readJsonBody(req);
+        const result = engine.createRoom({
+          playerName: body.playerName,
+          token: body.token
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        sendJson(res, 200, {
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 6. Kamer binnengaan / bestaande speler terugclaimen
+      if (method === 'POST' && pathname === '/api/rooms/join') {
+        if (rateLimited('failedRoomLookup', { count: false }) || rateLimited('join')) return;
+        const body = await readJsonBody(req);
+        if (!engine.getRoom(String(body.accessCode || '').trim())) {
+          recordFailedRoomLookup();
+        }
+        const result = engine.joinRoom({
+          accessCode: body.accessCode,
+          playerName: body.playerName,
+          token: body.token,
+          forceReclaim: Boolean(body.forceReclaim)
+        });
+
+        if (result.status === 'conflict') {
+          sendJson(res, 409, {
+            code: result.code,
+            existingName: result.existingName,
+            error: result.error
+          });
+          return;
+        }
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+
+        clearDisconnectTimer(result.room.accessCode, body.token);
+        if (result.evictedToken) {
+          closeTokenConnections(result.room.accessCode, result.evictedToken, 'evicted', {
+            message: 'Je sessie is overgenomen op een ander scherm of na herverbinden.'
+          });
+        }
+
+        broadcastRoom(result.room.accessCode);
+        sendJson(res, 200, {
+          reclaimed: Boolean(result.reclaimed),
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 7. Spelernaam aanpassen in dezelfde kamer (zonder kamer te verlaten)
+      if (method === 'POST' && pathname === '/api/rooms/rename') {
+        const body = await readJsonBody(req);
+        const result = engine.renamePlayer({
+          accessCode: body.accessCode,
+          token: body.token,
+          newName: body.newName
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        broadcastRoom(result.room.accessCode);
+        sendJson(res, 200, {
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 8. Kamer expliciet verlaten
+      if (method === 'POST' && pathname === '/api/rooms/leave') {
+        const body = await readJsonBody(req);
+        const code = String(body.accessCode || '').trim();
+        closeTokenConnections(code, body.token, 'left', {});
+        const result = engine.leaveRoom({
+          accessCode: code,
+          token: body.token
+        });
+        if (!result.deletedRoom) {
+          broadcastRoom(code);
+        }
+        sendJson(res, 200, { status: 'ok' });
+        return;
+      }
+
+      // 9. Andere (inactieve) speler uit lobby verwijderen
+      if (method === 'POST' && pathname === '/api/rooms/kick') {
+        const body = await readJsonBody(req);
+        const code = String(body.accessCode || '').trim();
+        const result = engine.removePlayerById({
+          accessCode: code,
+          token: body.token,
+          targetPlayerId: body.targetPlayerId
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        if (result.removedPlayer) {
+          closeTokenConnections(code, result.removedPlayer.token, 'kicked', {
+            message: 'Je bent uit de kamer verwijderd.'
+          });
+        }
+        broadcastRoom(code);
+        sendJson(res, 200, {
+          room: result.room ? engine.serializeRoomForPlayer(result.room, body.token) : null
+        });
+        return;
+      }
+
+      // 10. Lobby-instellingen (varianten & categorieën) synchroniseren
+      if (method === 'POST' && pathname === '/api/rooms/settings') {
+        const body = await readJsonBody(req);
+        const result = engine.updateLobbySettings({
+          accessCode: body.accessCode,
+          token: body.token,
+          variants: body.variants,
+          selectedCategories: body.selectedCategories
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        broadcastRoom(result.room.accessCode);
+        sendJson(res, 200, {
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 11. Ronde starten (automatisch woord, zonder Quiz Master)
+      if (method === 'POST' && pathname === '/api/rooms/start') {
+        const body = await readJsonBody(req);
+        const result = engine.startRound({
+          accessCode: body.accessCode,
+          token: body.token,
+          variants: body.variants,
+          selectedCategories: body.selectedCategories
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        broadcastRoom(result.room.accessCode);
+        sendJson(res, 200, {
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 12. Ronde starten met eigen woord (indiener is deze ronde Quiz Master)
+      if (method === 'POST' && pathname === '/api/rooms/start-custom') {
+        const body = await readJsonBody(req);
+        const result = engine.startCustomWordRound({
+          accessCode: body.accessCode,
+          token: body.token,
+          word: body.word,
+          category: body.category,
+          variants: body.variants
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        broadcastRoom(result.room.accessCode);
+        sendJson(res, 200, {
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 13. Beurt doorgeven aan volgende tekenaar (elke speler in de kamer mag dit bedienen)
+      if (method === 'POST' && pathname === '/api/rooms/next-turn') {
+        const body = await readJsonBody(req);
+        const result = engine.advanceTurn({
+          accessCode: body.accessCode,
+          token: body.token,
+          expectedCurrentPlayerId: body.expectedCurrentPlayerId || null
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        if (result.status === 'ok') {
+          broadcastRoom(result.room.accessCode);
+        }
+        sendJson(res, 200, {
+          status: result.status,
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 14. Ronde beëindigen (terug naar dezelfde lobby)
+      if (method === 'POST' && pathname === '/api/rooms/end') {
+        const body = await readJsonBody(req);
+        const result = engine.endRound({
+          accessCode: body.accessCode,
+          token: body.token
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        broadcastRoom(result.room.accessCode);
+        sendJson(res, 200, {
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 14b. Puntentelling na de ronde (toekennen, overslaan of resetten)
+      if (
+        method === 'POST' &&
+        (pathname === '/api/rooms/score' ||
+          pathname === '/api/rooms/score-skip' ||
+          pathname === '/api/rooms/score-reset')
+      ) {
+        const body = await readJsonBody(req);
+        const base = { accessCode: body.accessCode, token: body.token };
+        let result;
+        if (pathname === '/api/rooms/score') {
+          result = engine.scoreRound({
+            ...base,
+            roundNumber: body.roundNumber,
+            fakeCaught: Boolean(body.fakeCaught),
+            correctPlayerIds: body.correctPlayerIds
+          });
+        } else if (pathname === '/api/rooms/score-skip') {
+          result = engine.skipScoring({ ...base, roundNumber: body.roundNumber });
+        } else {
+          result = engine.resetScores(base);
+        }
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        if (result.status === 'ok') {
+          broadcastRoom(result.room.accessCode);
+        }
+        sendJson(res, 200, {
+          status: result.status,
+          room: engine.serializeRoomForPlayer(result.room, body.token)
+        });
+        return;
+      }
+
+      // 15. Feedback insturen door spelers
+      if (method === 'POST' && pathname === '/api/feedback') {
+        if (rateLimited('feedback')) return;
+        const body = await readJsonBody(req);
+        const room = body.accessCode ? engine.getRoom(body.accessCode) : null;
+        const result = feedbackStore.addFeedback({
+          type: body.type,
+          rating: body.rating,
+          message: body.message,
+          playerName: body.playerName,
+          context: {
+            view: body.view || null,
+            accessCode: room ? room.accessCode : body.accessCode || null,
+            roundNumber: room ? room.roundNumber : null,
+            category: room && room.word ? room.word.category : null,
+            word: room && room.word ? room.word.text : null
+          }
+        });
+        if (result.error) {
+          sendJson(res, 400, { error: result.error });
+          return;
+        }
+        sendJson(res, 201, { status: 'ok', id: result.item.id });
+        return;
+      }
+
+      // 16. Beheerroutes voor het verwerken van feedback (alleen lokaal of met ADMIN_KEY)
+      if (pathname === '/feedback' || pathname.startsWith('/api/admin/feedback')) {
+        if (!isAdminAuthorized(req, parsedUrl)) {
+          sendJson(res, 403, {
+            error:
+              'Feedbackbeheer is standaard alleen toegankelijk vanaf deze hostcomputer (localhost) of met een geldige ADMIN_KEY.'
+          });
+          return;
+        }
+
+        if (method === 'GET' && pathname === '/feedback') {
+          serveStaticFile(res, path.join(publicDir, 'feedback.html'));
+          return;
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/feedback') {
+          const statusFilter = parsedUrl.searchParams.get('status') || null;
+          sendJson(res, 200, {
+            items: feedbackStore.listFeedback({ status: statusFilter })
+          });
+          return;
+        }
+
+        if (method === 'GET' && pathname === '/api/admin/feedback.csv') {
+          const csv = feedbackStore.toCsv();
+          res.writeHead(200, {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="fake-artist-feedback.csv"',
+            'Cache-Control': 'no-store'
+          });
+          res.end(csv);
+          return;
+        }
+
+        const itemMatch = pathname.match(/^\/api\/admin\/feedback\/([a-zA-Z0-9_]+)$/);
+        if (itemMatch) {
+          const itemId = itemMatch[1];
+          if (method === 'PATCH') {
+            const body = await readJsonBody(req);
+            const result = feedbackStore.updateStatus(itemId, body.status);
+            if (result.error) {
+              sendJson(res, 400, { error: result.error });
+              return;
+            }
+            sendJson(res, 200, result);
+            return;
+          }
+          if (method === 'DELETE') {
+            const result = feedbackStore.deleteFeedback(itemId);
+            if (result.error) {
+              sendJson(res, 404, { error: result.error });
+              return;
+            }
+            sendJson(res, 200, result);
+            return;
+          }
+        }
+      }
+
+      // 17. SPA-routes: startpagina '/' en directe kamerlink '/12345'
+      if (method === 'GET' && (pathname === '/' || /^\/\d{5}\/?$/.test(pathname))) {
+        serveStaticFile(res, path.join(publicDir, 'index.html'));
+        return;
+      }
+
+      // 18. Statische bestanden uit /public
+      if (method === 'GET' || method === 'HEAD') {
+        const safeRel = path.normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
+        const resolved = path.resolve(publicDir, '.' + safeRel);
+        if (!resolved.startsWith(path.resolve(publicDir))) {
+          res.writeHead(403);
+          res.end('Verboden');
+          return;
+        }
+        serveStaticFile(res, resolved);
+        return;
+      }
+
+      sendJson(res, 404, { error: 'Route niet gevonden.' });
+    } catch (err) {
+      console.error('[Server] Fout bij verwerken verzoek:', err);
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: err.message || 'Interne serverfout.' });
+      }
+    }
+  });
+
+  // WebSocket realtime kanaal (/api/ws) naast SSE, zodat 6+ tabbladen in één browserprofiel nooit vastlopen
+  server.on('upgrade', (req, socket, head) => {
+    socket.on('error', () => {});
+
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    } catch (_) {
+      socket.destroy();
+      return;
+    }
+
+    if (parsedUrl.pathname !== '/api/ws') {
+      socket.destroy();
+      return;
+    }
+
+    const upgradeHeader = (req.headers.upgrade || '').toLowerCase();
+    const wsKey = req.headers['sec-websocket-key'];
+    if (upgradeHeader !== 'websocket' || !wsKey) {
+      socket.destroy();
+      return;
+    }
+
+    const accessCode = (parsedUrl.searchParams.get('accessCode') || '').trim();
+    const token = parsedUrl.searchParams.get('token') || '';
+    const room = engine.getRoom(accessCode);
+    const player = room && room.players.find((p) => p.token === token);
+
+    if (!room || !player) {
+      try {
+        socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+      } catch (_) {}
+      socket.destroy();
+      return;
+    }
+
+    const acceptKey = crypto
+      .createHash('sha1')
+      .update(wsKey + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+      .digest('base64');
+
+    try {
+      socket.write(
+        'HTTP/1.1 101 Switching Protocols\r\n' +
+          'Upgrade: websocket\r\n' +
+          'Connection: Upgrade\r\n' +
+          `Sec-WebSocket-Accept: ${acceptKey}\r\n\r\n`
+      );
+      socket.setNoDelay(true);
+    } catch (_) {
+      socket.destroy();
+      return;
+    }
+
+    const clientEntry = {
+      token,
+      send: (eventName, data) => sendWsEvent(socket, eventName, data),
+      ping: () => {
+        try {
+          socket.write(Buffer.from([0x89, 0x00]));
+        } catch (_) {}
+      },
+      close: () => {
+        try {
+          socket.end(Buffer.from([0x88, 0x00]));
+        } catch (_) {
+          socket.destroy();
+        }
+      }
+    };
+
+    const onDisconnect = registerRealtimeClient(accessCode, token, room, player, clientEntry);
+
+    let rxBuf = head && head.length ? Buffer.from(head) : Buffer.alloc(0);
+    function processFrames() {
+      while (rxBuf.length >= 2) {
+        const first = rxBuf[0];
+        const second = rxBuf[1];
+        const opcode = first & 0x0f;
+        const masked = (second & 0x80) !== 0;
+        let payloadLen = second & 0x7f;
+        let offset = 2;
+
+        if (payloadLen === 126) {
+          if (rxBuf.length < 4) return;
+          payloadLen = rxBuf.readUInt16BE(2);
+          offset = 4;
+        } else if (payloadLen === 127) {
+          if (rxBuf.length < 10) return;
+          const bigLen = rxBuf.readBigUInt64BE(2);
+          if (bigLen > BigInt(1024 * 1024)) {
+            socket.destroy();
+            return;
+          }
+          payloadLen = Number(bigLen);
+          offset = 10;
+        }
+
+        const maskBytes = masked ? 4 : 0;
+        if (rxBuf.length < offset + maskBytes + payloadLen) return;
+
+        const frameEnd = offset + maskBytes + payloadLen;
+        let payload = rxBuf.subarray(offset + maskBytes, frameEnd);
+        if (masked && payloadLen > 0) {
+          const mask = rxBuf.subarray(offset, offset + 4);
+          const unmasked = Buffer.allocUnsafe(payloadLen);
+          for (let i = 0; i < payloadLen; i++) {
+            unmasked[i] = payload[i] ^ mask[i & 3];
+          }
+          payload = unmasked;
+        }
+        rxBuf = rxBuf.subarray(frameEnd);
+
+        if (opcode === 0x08) {
+          clientEntry.close();
+          return;
+        } else if (opcode === 0x09 && payload.length <= 125) {
+          try {
+            socket.write(Buffer.concat([Buffer.from([0x8a, payload.length]), payload]));
+          } catch (_) {}
+        }
+      }
+    }
+
+    if (rxBuf.length > 0) {
+      processFrames();
+    }
+
+    socket.on('data', (chunk) => {
+      rxBuf = rxBuf.length > 0 ? Buffer.concat([rxBuf, chunk]) : chunk;
+      processFrames();
+    });
+
+    socket.on('close', onDisconnect);
+  });
+
+  server.on('close', () => {
+    clearInterval(keepAliveInterval);
+    clearInterval(cleanupInterval);
+    for (const timer of disconnectTimers.values()) {
+      clearTimeout(timer);
+    }
+    disconnectTimers.clear();
+    for (const clients of sseRooms.values()) {
+      for (const client of clients) {
+        client.close();
+      }
+    }
+    sseRooms.clear();
+  });
+
+  return { server, engine, feedbackStore };
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  const host = process.env.HOST || '0.0.0.0';
+  const { server } = createAppServer();
+
+  server.listen(port, host, () => {
+    const lanIp = getLocalLanIp();
+    console.log('');
+    console.log('====================================================');
+    console.log('  Fake Artist draait!');
+    console.log('====================================================');
+    console.log(`  Lokaal op deze pc:       http://localhost:${port}`);
+    if (lanIp) {
+      console.log(`  Telefoons op je wifi:    http://${lanIp}:${port}`);
+    }
+    console.log(`  Feedback beheren:        http://localhost:${port}/feedback`);
+    console.log('====================================================');
+    console.log('');
+  });
+}
+
+module.exports = { createAppServer };
