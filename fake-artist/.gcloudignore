@@ -1,0 +1,9 @@
+.gcloudignore
+.git
+node_modules/
+data/
+test/
+*.tmp
+.env
+.env.*
+start.bat
