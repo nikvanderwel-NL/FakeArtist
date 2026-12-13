@@ -1,0 +1,399 @@
+/* 30 Seconds: bouwt voort op /css/styles.css van Fake Artist, met een eigen (paarse) kleur */
+body.thirty {
+  --pink: #6d28d9;
+  --pink-dark: #5b21b6;
+  --pink-soft: #f3efff;
+}
+
+/* Kaartkeuze bij aanmaken */
+.deck-choice {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deck-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fafbfe;
+  cursor: pointer;
+}
+
+.deck-option:has(input:checked) {
+  border-color: var(--pink);
+  background: var(--pink-soft);
+}
+
+.deck-option input {
+  margin-top: 4px;
+  accent-color: var(--pink);
+}
+
+.deck-option span {
+  display: flex;
+  flex-direction: column;
+}
+
+.deck-option small {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+/* Teams in de wachtkamer */
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.team-card {
+  --team: #6d28d9;
+  display: block;
+  text-align: left;
+  background: #ffffff;
+  border: 2px solid #e4e6ec;
+  border-top: 6px solid var(--team);
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 96px;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.team-card.is-mine {
+  border-color: var(--team);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--team) 25%, transparent);
+}
+
+.team-card-title {
+  font-weight: 800;
+  color: var(--team);
+  margin-bottom: 4px;
+}
+
+.team-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.team-members li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+
+.team-members li.is-offline .member-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.member-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-kick {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.member-kick:hover {
+  background: #fde2e2;
+  color: var(--red);
+}
+
+.team-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Instellingen */
+.settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.setting-row select {
+  max-width: 60%;
+}
+
+.settings-summary {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* Scorebord */
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.score-item {
+  --team: #6d28d9;
+  border: 2px solid #e4e6ec;
+  border-radius: 12px;
+  padding: 8px 10px;
+  background: #fff;
+}
+
+.score-item.is-active {
+  border-color: var(--team);
+  background: color-mix(in srgb, var(--team) 8%, #fff);
+}
+
+.score-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.score-name {
+  font-weight: 700;
+  color: var(--team);
+}
+
+.score-item.is-mine .score-name::after {
+  content: " (jij)";
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+
+.score-points {
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+
+.score-bar {
+  height: 6px;
+  background: #eef0f6;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.score-fill {
+  height: 100%;
+  background: var(--team);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.score-goal {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Beurt */
+.turn-panel {
+  text-align: center;
+}
+
+.turn-team-label {
+  --team: #6d28d9;
+  display: inline-block;
+  background: var(--team);
+  color: #fff;
+  font-weight: 800;
+  padding: 4px 14px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.turn-big-text {
+  font-size: 1.3rem;
+  font-weight: 800;
+  margin: 6px 0 14px;
+}
+
+.btn-go {
+  max-width: 340px;
+  font-size: 1.3rem;
+  min-height: 64px;
+}
+
+.last-turn {
+  margin-top: 18px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.last-turn-head {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.last-turn-terms {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.last-turn-terms li.is-guessed {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.last-turn-terms li.is-guessed::after {
+  content: " ✓";
+}
+
+/* Timer */
+.timer-wrap {
+  margin: 4px auto 10px;
+  max-width: 340px;
+}
+
+.timer-value {
+  font-size: 3.4rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-value.is-low {
+  color: var(--red);
+}
+
+.timer-bar {
+  height: 10px;
+  background: #eef0f6;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.timer-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--pink);
+  border-radius: 999px;
+  transition: width 0.2s linear;
+}
+
+.dice-info {
+  display: inline-block;
+  font-weight: 700;
+  background: #fff7e6;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  border-radius: 999px;
+  padding: 3px 12px;
+  margin-bottom: 8px;
+}
+
+/* Kaart met begrippen */
+.term-list {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.term-btn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  text-align: left;
+  background: #fff;
+  color: var(--ink);
+  border: 2px solid #d9dce6;
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 62px;
+}
+
+.term-btn:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.term-check {
+  grid-row: 1 / span 2;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #c5cad6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  color: #fff;
+}
+
+.term-text {
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.term-cat {
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.term-btn.is-guessed {
+  border-color: var(--green);
+  background: #effaf3;
+}
+
+.term-btn.is-guessed .term-check {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.term-btn.is-guessed .term-text {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  color: #166534;
+}
+
+/* Einde */
+.winner-emoji {
+  font-size: 3.4rem;
+  line-height: 1;
+  margin-bottom: 6px;
+}

@@ -82,6 +82,36 @@ svg {
   margin-left: auto;
 }
 
+.topbar {
+  flex-wrap: wrap;
+}
+
+.topbar-home {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Op smalle schermen alleen het groene/oranje bolletje tonen, zodat de bovenbalk op één regel past */
+@media (max-width: 420px) {
+  .topbar .connection-badge {
+    padding: 6px;
+  }
+
+  .topbar .connection-badge #connection-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
 .connection-badge {
   display: inline-flex;
   align-items: center;

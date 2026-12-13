@@ -1,0 +1,13 @@
+.git
+.github
+**/node_modules
+**/data
+**/test
+**/*.md
+**/start.bat
+**/*.tmp
+.env
+.env.*
+Dockerfile
+.dockerignore
+.gcloudignore

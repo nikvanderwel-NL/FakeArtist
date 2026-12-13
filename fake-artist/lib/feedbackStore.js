@@ -4,6 +4,7 @@ const crypto = require('crypto');
 
 const VALID_TYPES = new Set(['suggestie', 'bug', 'woord', 'algemeen']);
 const VALID_STATUSES = new Set(['nieuw', 'verwerkt']);
+const VALID_GAMES = new Set(['fake-artist', '30-seconds']);
 const MAX_ITEMS = 5000; // Oudste feedback valt eraf zodat het bestand niet onbeperkt groeit
 
 class FeedbackStore {
@@ -42,7 +43,7 @@ class FeedbackStore {
     }
   }
 
-  addFeedback({ type, rating, message, playerName, context = {} }) {
+  addFeedback({ type, rating, message, playerName, game, context = {} }) {
     const cleanMessage = String(message || '').trim().slice(0, 1500);
     if (!cleanMessage) {
       return { error: 'Schrijf een kort bericht voordat je de feedback verstuurt.' };
@@ -61,6 +62,7 @@ class FeedbackStore {
       id: 'fb_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
       createdAt: new Date().toISOString(),
       status: 'nieuw',
+      game: VALID_GAMES.has(game) ? game : 'fake-artist',
       type: cleanType,
       rating: cleanRating,
       message: cleanMessage,
@@ -132,6 +134,7 @@ class FeedbackStore {
       'id',
       'createdAt',
       'status',
+      'game',
       'type',
       'rating',
       'playerName',
@@ -150,6 +153,7 @@ class FeedbackStore {
           item.id,
           item.createdAt,
           item.status,
+          item.game || 'fake-artist',
           item.type,
           item.rating,
           item.playerName,

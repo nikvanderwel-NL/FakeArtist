@@ -227,7 +227,7 @@
 
   function setUrlRoomCode(code) {
     if (!window.history || !window.history.replaceState) return;
-    const target = code ? `/${code}` : '/';
+    const target = code ? `/${code}` : '/fake-artist';
     if (window.location.pathname !== target && window.location.pathname !== `${target}/`) {
       window.history.replaceState(null, '', target);
     }

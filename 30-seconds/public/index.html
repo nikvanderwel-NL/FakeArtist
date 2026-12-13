@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <title>30 Seconds</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#6d28d9">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="30 Seconds">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-icon-180x180.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/30-seconds/css/thirty.css">
+</head>
+<body class="thirty">
+  <div class="app-shell">
+    <header class="topbar">
+      <a href="/" class="btn-ghost btn-sm topbar-home" aria-label="Terug naar alle spellen">← Spellen</a>
+      <div id="connection-badge" class="connection-badge hidden" aria-live="polite">
+        <span class="dot"></span>
+        <span id="connection-text">Verbonden</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btn-open-rules" class="btn-ghost btn-sm">Spelregels</button>
+        <button type="button" id="btn-open-feedback" class="btn-ghost btn-sm">Feedback</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <main class="card-main">
+      <!-- 1. START -->
+      <section id="view-start" class="view">
+        <div id="resume-banner" class="resume-banner hidden">
+          <div class="resume-text">
+            <strong>Actieve kamer gevonden!</strong>
+            <span id="resume-details"></span>
+          </div>
+          <div class="resume-actions">
+            <button type="button" id="btn-resume-room" class="btn-primary btn-sm">Terug naar kamer</button>
+            <button type="button" id="btn-abandon-room" class="btn-outline btn-sm">Verlaten</button>
+          </div>
+        </div>
+
+        <h1 class="app-title">30 Seconds</h1>
+        <p class="subtitle">Leg zoveel mogelijk begrippen uit in 30 seconden!</p>
+        <svg class="logo" viewBox="0 0 240 120" role="img" aria-label="30 Seconds logo">
+          <rect x="4" y="4" width="232" height="112" rx="22" fill="#f3efff" stroke="#1e2026" stroke-width="4"/>
+          <circle cx="78" cy="64" r="38" fill="#fff" stroke="#6d28d9" stroke-width="8"/>
+          <path d="M78 64 L78 38" stroke="#1e2026" stroke-width="6" stroke-linecap="round"/>
+          <path d="M78 64 L96 76" stroke="#1e2026" stroke-width="6" stroke-linecap="round"/>
+          <rect x="68" y="14" width="20" height="10" rx="3" fill="#6d28d9"/>
+          <text x="128" y="80" font-size="44" font-weight="900" fill="#1e2026" font-family="Arial, sans-serif">30s</text>
+        </svg>
+
+        <div class="stack-buttons">
+          <button type="button" id="btn-go-create" class="btn-primary btn-lg">Nieuw spel starten</button>
+          <button type="button" id="btn-go-join" class="btn-secondary btn-lg">Deelnemen aan kamer</button>
+        </div>
+      </section>
+
+      <!-- 2. AANMAKEN -->
+      <section id="view-create" class="view hidden">
+        <h2>Nieuw spel</h2>
+        <form id="form-create" class="form-stack" autocomplete="off">
+          <div>
+            <label for="create-player-name" class="field-label">Jouw naam</label>
+            <input type="text" id="create-player-name" maxlength="24" placeholder="Bijv. Nik" required>
+          </div>
+
+          <fieldset class="deck-choice">
+            <legend class="field-label">Welke kaarten?</legend>
+            <label class="deck-option">
+              <input type="radio" name="create-deck" value="standaard" checked>
+              <span><strong>Standaardkaarten</strong><small>Personen, plaatsen, films, sport, eten en meer.</small></span>
+            </label>
+            <label class="deck-option">
+              <input type="radio" name="create-deck" value="mix">
+              <span><strong>Standaard + kinderkaarten</strong><small>Gemengd: handig als kinderen meespelen.</small></span>
+            </label>
+            <label class="deck-option">
+              <input type="radio" name="create-deck" value="kinderen">
+              <span><strong>Alleen kinderkaarten</strong><small>Makkelijke begrippen: dieren, speelgoed, tekenfilms…</small></span>
+            </label>
+          </fieldset>
+
+          <div id="create-error" class="alert-box alert-error hidden"></div>
+          <div class="button-row">
+            <button type="submit" class="btn-primary">Kamer aanmaken</button>
+            <button type="button" class="btn-outline btn-back-start">Terug</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 3. DEELNEMEN -->
+      <section id="view-join" class="view hidden">
+        <h2>Deelnemen aan kamer</h2>
+        <form id="form-join" class="form-stack" autocomplete="off">
+          <div id="join-code-group">
+            <label for="join-access-code" class="field-label">Kamercode (5 cijfers)</label>
+            <input type="text" id="join-access-code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="Bijv. 48291" required>
+          </div>
+          <div>
+            <label for="join-player-name" class="field-label">Jouw naam</label>
+            <input type="text" id="join-player-name" maxlength="24" placeholder="Bijv. Nik" required>
+          </div>
+          <div id="join-error" class="alert-box alert-error hidden"></div>
+          <div id="reclaim-prompt" class="reclaim-box hidden">
+            <p id="reclaim-message"></p>
+            <div class="button-row">
+              <button type="button" id="btn-confirm-reclaim" class="btn-primary">Ja, neem mijn plek over</button>
+              <button type="button" id="btn-cancel-reclaim" class="btn-outline">Andere naam kiezen</button>
+            </div>
+          </div>
+          <div class="button-row" id="join-submit-row">
+            <button type="submit" class="btn-primary">Deelnemen</button>
+            <button type="button" class="btn-outline btn-back-start">Terug</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 4. WACHTKAMER -->
+      <section id="view-lobby" class="view hidden">
+        <h2>Wachtkamer</h2>
+
+        <div class="code-card">
+          <div class="code-label">Kamercode</div>
+          <div id="lobby-access-code" class="code-digits">-----</div>
+          <div class="share-bar">
+            <button type="button" id="btn-copy-link" class="btn-chip">
+              <img src="/icons/copy.svg" alt="" class="icon-inline"> Kopieer link
+            </button>
+            <button type="button" id="btn-toggle-qr" class="btn-chip">
+              <img src="/icons/qrcode.svg" alt="" class="icon-inline"> QR-code
+            </button>
+          </div>
+          <div id="qr-panel" class="qr-panel hidden">
+            <div id="qr-svg-holder" class="qr-svg-holder"></div>
+            <a id="qr-direct-link" href="#" class="qr-link-text"></a>
+          </div>
+        </div>
+
+        <div class="section-block">
+          <div class="section-header">
+            <h3>Teams</h3>
+            <button type="button" id="btn-shuffle-teams" class="btn-link hidden">Husselen</button>
+          </div>
+          <div id="lobby-teams" class="team-grid"></div>
+          <p class="hint-text">Tik op een team om erbij te gaan. Spelers zonder telefoon kunnen gewoon meeraden; om uit te leggen geef je de telefoon door.</p>
+        </div>
+
+        <div class="section-block">
+          <h3>Instellingen</h3>
+          <div id="settings-host" class="settings-grid hidden">
+            <label class="setting-row">
+              <span>Aantal teams</span>
+              <select id="set-team-count">
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+              </select>
+            </label>
+            <label class="setting-row">
+              <span>Winnen bij</span>
+              <select id="set-target-score"></select>
+            </label>
+            <label class="setting-row">
+              <span>Tijd per beurt</span>
+              <select id="set-turn-seconds"></select>
+            </label>
+            <label class="setting-row">
+              <span>Kaarten</span>
+              <select id="set-deck-mode">
+                <option value="standaard">Standaard</option>
+                <option value="mix">Standaard + kinderkaarten</option>
+                <option value="kinderen">Alleen kinderkaarten</option>
+              </select>
+            </label>
+            <label class="variant-item">
+              <input type="checkbox" id="set-dice">
+              <div>
+                <strong>Dobbelsteen gebruiken</strong>
+                <p>Per beurt gaat er 0, 1 of 2 af van het aantal geraden begrippen (zoals in het bordspel).</p>
+              </div>
+            </label>
+            <label class="variant-item">
+              <input type="checkbox" id="set-opponents-see">
+              <div>
+                <strong>Tegenstanders kijken mee</strong>
+                <p>De andere teams zien de kaart en kunnen controleren of de uitlegger geen woorden van de kaart gebruikt.</p>
+              </div>
+            </label>
+          </div>
+          <ul id="settings-summary" class="settings-summary"></ul>
+        </div>
+
+        <div id="lobby-error" class="alert-box alert-error hidden"></div>
+        <div class="start-actions">
+          <button type="button" id="btn-start-game" class="btn-primary btn-lg hidden">Start het spel</button>
+          <p id="lobby-wait-text" class="hint-text"></p>
+        </div>
+        <div class="footer-row">
+          <button type="button" class="btn-outline btn-sm btn-leave">Kamer verlaten</button>
+        </div>
+      </section>
+
+      <!-- 5. SPEL -->
+      <section id="view-game" class="view hidden">
+        <div id="scoreboard" class="scoreboard"></div>
+
+        <!-- Klaar voor de beurt -->
+        <div id="turn-ready" class="turn-panel hidden">
+          <div id="turn-ready-team" class="turn-team-label"></div>
+          <p id="turn-ready-text" class="turn-big-text"></p>
+          <button type="button" id="btn-turn-start" class="btn-primary btn-lg btn-go hidden">Start! ⏱</button>
+          <p id="turn-ready-hint" class="hint-text"></p>
+          <div class="button-row">
+            <button type="button" id="btn-turn-claim" class="btn-outline btn-sm hidden">Ik leg uit</button>
+            <button type="button" id="btn-turn-skip" class="btn-outline btn-sm hidden">Beurt overslaan</button>
+          </div>
+          <div id="last-turn" class="last-turn hidden"></div>
+        </div>
+
+        <!-- Beurt loopt / nakijken -->
+        <div id="turn-live" class="turn-panel hidden">
+          <div id="turn-live-team" class="turn-team-label"></div>
+          <div class="timer-wrap">
+            <div id="timer-value" class="timer-value">30</div>
+            <div class="timer-bar"><div id="timer-fill" class="timer-fill"></div></div>
+          </div>
+          <div id="dice-info" class="dice-info hidden"></div>
+          <p id="turn-live-text" class="turn-big-text"></p>
+          <ol id="term-list" class="term-list"></ol>
+          <p id="turn-live-hint" class="hint-text"></p>
+          <div class="button-row">
+            <button type="button" id="btn-turn-finish" class="btn-outline hidden">Klaar, stop de tijd</button>
+            <button type="button" id="btn-turn-confirm" class="btn-primary btn-lg hidden">Bevestig punten</button>
+          </div>
+        </div>
+
+        <!-- Einde spel -->
+        <div id="game-finished" class="turn-panel hidden">
+          <div class="winner-emoji">🏆</div>
+          <h2 id="winner-title"></h2>
+          <p id="winner-text" class="muted"></p>
+          <div id="last-turn-finished" class="last-turn hidden"></div>
+          <div class="button-row">
+            <button type="button" id="btn-play-again" class="btn-primary hidden">Nog een keer</button>
+            <button type="button" id="btn-back-lobby" class="btn-outline hidden">Teams aanpassen</button>
+          </div>
+          <p id="finished-wait-text" class="hint-text"></p>
+        </div>
+
+        <div class="footer-row">
+          <button type="button" id="btn-end-game" class="btn-link hidden">Spel stoppen</button>
+          <button type="button" class="btn-outline btn-sm btn-leave">Kamer verlaten</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: SPELREGELS -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="rules-title">Spelregels</h2>
+        <button type="button" id="btn-close-rules" class="btn-close" aria-label="Sluiten">&times;</button>
+      </div>
+      <div class="modal-body rules-content">
+        <ol>
+          <li><strong>Teams:</strong> verdeel jullie over 2 tot 4 teams. Per team is minstens één telefoon nodig. Wie geen telefoon heeft, raadt gewoon mee.</li>
+          <li><strong>Beurt:</strong> de teams zijn om de beurt. Binnen een team wisselt de uitlegger elke beurt.</li>
+          <li><strong>Uitleggen:</strong> de uitlegger tikt op <em>Start</em> en ziet 5 begrippen. Leg ze uit zonder het woord (of een deel ervan) te zeggen, zonder vertalingen en zonder het te spellen. Je team roept wat het denkt.</li>
+          <li><strong>Afvinken:</strong> tik een begrip aan zodra je team het raadt. Na 30 seconden stopt de tijd voor iedereen tegelijk.</li>
+          <li><strong>Punten:</strong> elk geraden begrip is 1 punt. Met de dobbelsteen aan gaat er 0, 1 of 2 punten af. De uitlegger bevestigt de punten.</li>
+          <li><strong>Winnen:</strong> het eerste team dat de doelscore haalt, wint.</li>
+        </ol>
+        <p class="muted">Tegenstanders kunnen (als dat aanstaat) meekijken en controleren of de uitlegger geen woorden van de kaart gebruikt.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FEEDBACK -->
+  <div id="modal-feedback" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="feedback-title">Feedback geven</h2>
+        <button type="button" id="btn-close-feedback" class="btn-close" aria-label="Sluiten">&times;</button>
+      </div>
+      <form id="form-feedback" class="modal-body form-stack">
+        <p class="muted">Een begrip dat niet klopt, een idee of liep er iets vast? Laat het weten!</p>
+        <div>
+          <label for="fb-type" class="field-label">Onderwerp</label>
+          <select id="fb-type">
+            <option value="suggestie">Suggestie / Idee</option>
+            <option value="woord">Begrip of kaart melden</option>
+            <option value="bug">Bug / Verbindingsprobleem</option>
+            <option value="algemeen">Algemene opmerking</option>
+          </select>
+        </div>
+        <div>
+          <label for="fb-message" class="field-label">Jouw bericht</label>
+          <textarea id="fb-message" rows="4" maxlength="1500" required></textarea>
+        </div>
+        <div>
+          <label for="fb-name" class="field-label">Naam (optioneel)</label>
+          <input type="text" id="fb-name" maxlength="40">
+        </div>
+        <div id="fb-error" class="alert-box alert-error hidden"></div>
+        <div id="fb-success" class="alert-box alert-success hidden">Bedankt! Je feedback is opgeslagen.</div>
+        <div class="button-row">
+          <button type="submit" id="btn-submit-feedback" class="btn-primary">Versturen</button>
+          <button type="button" id="btn-cancel-feedback" class="btn-outline">Sluiten</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/30-seconds/js/app.js"></script>
+</body>
+</html>

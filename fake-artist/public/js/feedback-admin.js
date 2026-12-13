@@ -108,10 +108,15 @@
       typePill.className = 'pill pill-type';
       typePill.textContent = item.type;
 
+      const gamePill = document.createElement('span');
+      gamePill.className = 'pill pill-type';
+      gamePill.textContent = item.game === '30-seconds' ? '30 Seconds' : 'Fake Artist';
+
       const dateSpan = document.createElement('span');
       dateSpan.textContent = new Date(item.createdAt).toLocaleString('nl-NL');
 
       meta.appendChild(statusPill);
+      meta.appendChild(gamePill);
       meta.appendChild(typePill);
       meta.appendChild(dateSpan);
 

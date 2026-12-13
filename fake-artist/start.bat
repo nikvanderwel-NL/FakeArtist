@@ -1,7 +1,3 @@
 @echo off
-title Fake Artist - Lokale Server
-cd /d "%~dp0"
-echo Fake Artist server wordt gestart...
-echo (Codewijzigingen worden automatisch herladen.)
-node --watch server.js
-pause
+rem Start de gezamenlijke server in de hoofdmap (Fake Artist en 30 Seconds samen)
+call "%~dp0..\start.bat"

@@ -1,0 +1,502 @@
+# Standaardkaarten voor 30 Seconds
+# Formaat: "# Categorie: <naam>" als kopregel, daaronder één begrip per regel.
+# Regels die met "#" beginnen (zonder "Categorie:") zijn commentaar. Lege regels worden genegeerd.
+
+# Categorie: Personen
+Rembrandt van Rijn
+Vincent van Gogh
+Johan Cruijff
+Max Verstappen
+Koning Willem-Alexander
+Koningin Máxima
+Prinses Amalia
+Anne Frank
+Michiel de Ruyter
+Willem van Oranje
+André Hazes
+Marco Borsato
+Guus Meeuwis
+Doutzen Kroes
+Linda de Mol
+Johan Derksen
+Arjen Robben
+Virgil van Dijk
+Sven Kramer
+Sifan Hassan
+Epke Zonderland
+Fanny Blankers-Koen
+Herman Finkers
+Paul de Leeuw
+Martien Meiland
+Armin van Buuren
+Tiësto
+Martin Garrix
+Duncan Laurence
+Freek Vonk
+Mark Rutte
+Albert Einstein
+Napoleon
+Julius Caesar
+Cleopatra
+Leonardo da Vinci
+Wolfgang Amadeus Mozart
+Ludwig van Beethoven
+William Shakespeare
+Isaac Newton
+Charles Darwin
+Marie Curie
+Nelson Mandela
+Martin Luther King
+Mahatma Gandhi
+Barack Obama
+Donald Trump
+Koningin Elizabeth
+Prinses Diana
+Elvis Presley
+Michael Jackson
+Madonna
+Taylor Swift
+Beyoncé
+Ed Sheeran
+Adele
+Freddie Mercury
+The Beatles
+Elon Musk
+Steve Jobs
+Bill Gates
+Lionel Messi
+Cristiano Ronaldo
+Roger Federer
+Serena Williams
+Usain Bolt
+Michael Jordan
+Lewis Hamilton
+Muhammad Ali
+Pablo Picasso
+Frida Kahlo
+Walt Disney
+Charlie Chaplin
+Marilyn Monroe
+Leonardo DiCaprio
+Brad Pitt
+Tom Cruise
+Oprah Winfrey
+Neil Armstrong
+Christoffel Columbus
+Sigmund Freud
+
+# Categorie: Plaatsen
+Amsterdam
+Rotterdam
+Den Haag
+Utrecht
+Eindhoven
+Groningen
+Maastricht
+Volendam
+Giethoorn
+Texel
+Ameland
+Schiermonnikoog
+Scheveningen
+Zandvoort
+Keukenhof
+Efteling
+Madurodam
+Zaanse Schans
+Kinderdijk
+Afsluitdijk
+Veluwe
+Waddenzee
+Rijksmuseum
+Anne Frank Huis
+De Dam
+Erasmusbrug
+Euromast
+Schiphol
+Binnenhof
+Deltawerken
+Friesland
+Limburg
+Zeeland
+Parijs
+Londen
+New York
+Rome
+Barcelona
+Berlijn
+Tokio
+Sydney
+Dubai
+Las Vegas
+Hollywood
+Venetië
+Brussel
+Moskou
+Rio de Janeiro
+Kaapstad
+Eiffeltoren
+Big Ben
+Vrijheidsbeeld
+Colosseum
+Scheve toren van Pisa
+Chinese Muur
+Piramides van Gizeh
+Taj Mahal
+Mount Everest
+Niagarawatervallen
+Grand Canyon
+Sahara
+Amazone
+Noordpool
+Antarctica
+Hawaï
+Ibiza
+Mallorca
+Disneyland Parijs
+Witte Huis
+Vaticaanstad
+Alpen
+Stonehenge
+Machu Picchu
+Australië
+Japan
+Egypte
+IJsland
+Noorwegen
+Canada
+Brazilië
+Mexico
+India
+Turkije
+Griekenland
+
+# Categorie: Dingen
+Fiets
+Paraplu
+Stofzuiger
+Wasmachine
+Magnetron
+Koelkast
+Afstandsbediening
+Smartphone
+Laptop
+Koptelefoon
+Zonnebril
+Tandenborstel
+Föhn
+Strijkijzer
+Klomp
+Windmolen
+Kaasschaaf
+Rugzak
+Portemonnee
+Zaklamp
+Kaars
+Lucifer
+Schaar
+Nietmachine
+Paperclip
+Plakband
+Rekenmachine
+Wekker
+Horloge
+Spiegel
+Dekbed
+Hangmat
+Parasol
+Barbecue
+Tent
+Luchtbed
+Skateboard
+Trampoline
+Grasmaaier
+Gieter
+Kruiwagen
+Ladder
+Boormachine
+Hamer
+Schroevendraaier
+Waterpas
+Brandblusser
+Rookmelder
+Stopcontact
+Gloeilamp
+Batterij
+Oplader
+Fotocamera
+Verrekijker
+Microscoop
+Telescoop
+Kompas
+Wereldbol
+Vergrootglas
+Rolstoel
+Kinderwagen
+Stoplicht
+Zebrapad
+Lantaarnpaal
+Brievenbus
+Pinautomaat
+Winkelwagen
+Roltrap
+Lift
+Draaideur
+Prullenbak
+Sleutelbos
+Wasknijper
+Kurkentrekker
+Theepot
+Vergiet
+Snijplank
+Deegroller
+Bezem
+
+# Categorie: Film, tv & muziek
+Titanic
+Harry Potter
+Star Wars
+The Lion King
+Frozen
+Shrek
+Toy Story
+Finding Nemo
+Jurassic Park
+James Bond
+Indiana Jones
+Lord of the Rings
+Pirates of the Caribbean
+Home Alone
+Mamma Mia
+Grease
+The Matrix
+Batman
+Superman
+Spider-Man
+Friends
+Game of Thrones
+Stranger Things
+Squid Game
+The Simpsons
+Mr. Bean
+Sesamstraat
+Boer zoekt Vrouw
+Wie is de Mol?
+Heel Holland Bakt
+Expeditie Robinson
+Goede Tijden, Slechte Tijden
+Het Klokhuis
+Jeugdjournaal
+Eurovisiesongfestival
+Top 2000
+Lowlands
+Pinkpop
+Netflix
+Spotify
+YouTube
+TikTok
+Instagram
+Oscar
+Rode loper
+Musical
+Opera
+Gitaar
+Drumstel
+Piano
+Saxofoon
+Viool
+Karaoke
+Dj
+Bohemian Rhapsody
+Disney
+Videoclip
+Bioscoop
+Soundtrack
+Talentenjacht
+
+# Categorie: Sport & spel
+Voetbal
+Hockey
+Tennis
+Schaatsen
+Elfstedentocht
+Wielrennen
+Tour de France
+Formule 1
+Olympische Spelen
+WK voetbal
+Champions League
+Ajax
+Feyenoord
+PSV
+Nederlands elftal
+Marathon
+Zwemmen
+Turnen
+Judo
+Boksen
+Darts
+Golf
+Basketbal
+Volleybal
+Honkbal
+Korfbal
+Handbal
+Skiën
+Snowboarden
+Surfen
+Kitesurfen
+Paardrijden
+Klimmen
+Bowlen
+Biljart
+Tafeltennis
+Badminton
+Fierljeppen
+Penalty
+Buitenspel
+Rode kaart
+Scheidsrechter
+Gele trui
+Gouden medaille
+Monopoly
+Schaken
+Dammen
+Mens-erger-je-niet
+Scrabble
+Rummikub
+Twister
+Kwartetten
+Pokémon
+Fortnite
+Minecraft
+Super Mario
+Tetris
+PlayStation
+Escaperoom
+Sudoku
+Kruiswoordpuzzel
+
+# Categorie: Eten & drinken
+Stroopwafel
+Bitterballen
+Kroket
+Frikandel
+Patat
+Haring
+Poffertjes
+Pannenkoek
+Oliebol
+Erwtensoep
+Stamppot
+Hutspot
+Drop
+Hagelslag
+Pindakaas
+Goudse kaas
+Appeltaart
+Tompouce
+Bossche bol
+Speculaas
+Pepernoten
+Kibbeling
+Saté
+Shoarma
+Pizza
+Spaghetti
+Lasagne
+Sushi
+Taco
+Hamburger
+Hotdog
+Croissant
+Chocolade
+Softijs
+Popcorn
+Chips
+Nasi goreng
+Loempia
+Kapsalon
+Uitsmijter
+Tosti
+Ontbijtkoek
+Rookworst
+Kaassoufflé
+Mosterd
+Mayonaise
+Ketchup
+Koffie
+Thee
+Chocolademelk
+Bier
+Wijn
+Champagne
+Cola
+Advocaat
+Jenever
+Smoothie
+Karnemelk
+Gourmetten
+Kaasfondue
+
+# Categorie: Diversen
+Sinterklaas
+Kerstman
+Koningsdag
+Bevrijdingsdag
+Carnaval
+Oud en Nieuw
+Pasen
+Kerst
+Valentijnsdag
+Halloween
+Moederdag
+Bruiloft
+Huwelijksreis
+Camping
+Kermis
+Vrijmarkt
+File
+Treinvertraging
+Belastingdienst
+Klimaatverandering
+Zonsverduistering
+Regenboog
+Onweer
+Hittegolf
+Overstroming
+Aardbeving
+Vulkaan
+Tornado
+Noorderlicht
+Zonnestelsel
+Maan
+Mars
+Astronaut
+Dinosaurus
+Robot
+Kunstmatige intelligentie
+Internet
+Wifi
+Selfie
+Emoji
+Hashtag
+Wachtwoord
+Bitcoin
+Elektrische auto
+Zonnepaneel
+Pensioen
+Rijbewijs
+Paspoort
+Sollicitatie
+Thuiswerken
+Ziekenhuis
+Tandarts
+Brandweer
+Politie
+Ambulance
+Verjaardag
+Babyshower
+Vrijgezellenfeest
+Studentenhuis
+Fietsenmaker

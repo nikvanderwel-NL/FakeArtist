@@ -1,0 +1,317 @@
+# Kinderkaarten voor 30 Seconds
+# Makkelijke, bekende begrippen voor kinderen (ongeveer 6-12 jaar).
+# Formaat: "# Categorie: <naam>" als kopregel, daaronder één begrip per regel.
+
+# Categorie: Dieren
+Hond
+Kat
+Konijn
+Cavia
+Hamster
+Paard
+Pony
+Koe
+Varken
+Schaap
+Geit
+Kip
+Eend
+Zwaan
+Uil
+Papegaai
+Pinguïn
+Olifant
+Giraf
+Zebra
+Leeuw
+Tijger
+Aap
+Beer
+IJsbeer
+Panda
+Koala
+Kangoeroe
+Krokodil
+Slang
+Schildpad
+Kikker
+Goudvis
+Haai
+Dolfijn
+Walvis
+Octopus
+Krab
+Zeehond
+Vlinder
+Bij
+Lieveheersbeestje
+Spin
+Slak
+Mier
+Egel
+Eekhoorn
+Vos
+Muis
+Dinosaurus
+
+# Categorie: Eten & snoep
+Appel
+Banaan
+Aardbei
+Peer
+Druif
+Sinaasappel
+Watermeloen
+Wortel
+Komkommer
+Tomaat
+Boterham
+Pannenkoek
+Pizza
+Patat
+IJsje
+Lolly
+Spekje
+Drop
+Chocolade
+Taart
+Cupcake
+Koekje
+Hagelslag
+Pindakaas
+Popcorn
+Spaghetti
+Gekookt ei
+Melk
+Limonade
+Appelsap
+Suikerspin
+Kauwgom
+Frikandel
+Poffertjes
+
+# Categorie: Speelgoed & spelen
+Bal
+Pop
+Knuffel
+Teddybeer
+Lego
+Puzzel
+Blokken
+Vlieger
+Fiets
+Step
+Skateboard
+Trampoline
+Schommel
+Glijbaan
+Wip
+Zandbak
+Klimrek
+Springkussen
+Speeltuin
+Verstoppertje
+Tikkertje
+Hinkelen
+Touwtje springen
+Knikkers
+Bellenblaas
+Stoepkrijt
+Waterpistool
+Zwembad
+Poppenhuis
+Dobbelsteen
+Memory
+Ganzenbord
+Kleurplaat
+Hut bouwen
+
+# Categorie: Figuren uit boeken, tv & films
+Nijntje
+Dikkie Dik
+Bumba
+Woezel en Pip
+Jip en Janneke
+Pippi Langkous
+Pluk van de Petteflet
+Bert en Ernie
+Elmo
+Koekiemonster
+Paw Patrol
+Peppa Pig
+Bluey
+Brandweerman Sam
+Bob de Bouwer
+Thomas de Trein
+Mickey Mouse
+Donald Duck
+Winnie de Poeh
+Elsa
+Olaf
+Simba
+Nemo
+Buzz Lightyear
+Shrek
+Spider-Man
+Batman
+Superman
+Harry Potter
+Pikachu
+Mario
+Sonic
+Assepoester
+Sneeuwwitje
+Roodkapje
+Doornroosje
+Rapunzel
+Pinokkio
+Kabouter Plop
+De Smurfen
+Minions
+Barbie
+SpongeBob
+Sinterklaas
+Kerstman
+
+# Categorie: Thuis & school
+Bed
+Tafel
+Stoel
+Bank
+Lamp
+Deur
+Raam
+Trap
+Badkamer
+Douche
+Bad
+Wc
+Tandenborstel
+Zeep
+Handdoek
+Kussen
+Pyjama
+Regenlaarzen
+Jas
+Muts
+Sjaal
+Wanten
+Rugzak
+Broodtrommel
+Juf
+Meester
+Schoolbord
+Potlood
+Gum
+Schaar
+Lijm
+Boek
+Liniaal
+Gymzaal
+Pauze
+Klok
+Televisie
+Koelkast
+
+# Categorie: Buiten & natuur
+Zon
+Maan
+Ster
+Regen
+Sneeuw
+Sneeuwpop
+Regenboog
+Wolk
+Bliksem
+Wind
+Boom
+Bloem
+Tulp
+Paddenstoel
+Gras
+Bos
+Strand
+Zee
+Zandkasteel
+Schelp
+Berg
+Rivier
+Eiland
+Vulkaan
+Herfstbladeren
+Modderplas
+Vogelnest
+
+# Categorie: Voertuigen & beroepen
+Auto
+Bus
+Trein
+Vliegtuig
+Helikopter
+Boot
+Raket
+Tractor
+Brandweerauto
+Politieauto
+Ambulance
+Vuilniswagen
+Graafmachine
+Hijskraan
+Motor
+Onderzeeër
+Luchtballon
+Brandweerman
+Politieagent
+Dokter
+Tandarts
+Kapper
+Bakker
+Boer
+Kok
+Piloot
+Postbode
+Astronaut
+Dierenarts
+Buschauffeur
+
+# Categorie: Sprookjes & fantasie
+Piraat
+Ridder
+Prinses
+Koning
+Kasteel
+Heks
+Tovenaar
+Spook
+Draak
+Zeemeermin
+Eenhoorn
+Robot
+Kabouter
+Reus
+Fee
+Schatkist
+Toverstaf
+Vliegend tapijt
+Monster
+Superheld
+
+# Categorie: Feest
+Verjaardag
+Kerstboom
+Cadeautje
+Paasei
+Paashaas
+Carnaval
+Koningsdag
+Slingers
+Ballon
+Vuurwerk
+Feesthoedje
+Kaarsjes uitblazen
+Schoen zetten
+Halloween
+Pompoen
+Verkleedfeest
+Kinderfeestje
+Pakjesavond

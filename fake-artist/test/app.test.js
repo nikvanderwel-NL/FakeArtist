@@ -8,7 +8,7 @@ const http = require('node:http');
 const wordsNl = require('../lib/words-nl');
 const { GameEngine, MAX_PLAYERS_PER_ROOM } = require('../lib/gameEngine');
 const { FeedbackStore } = require('../lib/feedbackStore');
-const { generateQrSvg } = require('../lib/qrcodeSvg');
+const { generateQrSvg } = require('../../shared/qrcodeSvg');
 const { createAppServer } = require('../server');
 
 function makeTempDir() {
