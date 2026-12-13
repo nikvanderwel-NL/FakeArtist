@@ -204,6 +204,53 @@ function createAppServer(options = {}) {
   const exposeLanOrigin = options.exposeLanOrigin !== undefined ? Boolean(options.exposeLanOrigin) : !IS_CLOUD_RUN;
   const rateLimits = { ...DEFAULT_RATE_LIMITS, ...(options.rateLimits || {}) };
   const limiter = new RateLimiter();
+  const maxConnectionsPerIp = options.maxConnectionsPerIp || 30;
+  const maxOpenRoomsPerIp = options.maxOpenRoomsPerIp || 5;
+  // Simpele botfilter op formulieren (lokveld + minimale invultijd); standaard aan in de cloud
+  const botChecks = options.botChecks !== undefined ? Boolean(options.botChecks) : IS_CLOUD_RUN;
+  const MIN_FORM_MS = 800;
+  const connectionsPerIp = new Map(); // ip -> aantal open WebSocket/SSE-verbindingen
+  const roomsByIp = new Map(); // ip -> Set<accessCode> van kamers die dit IP aanmaakte
+
+  // Gebeurtenissen voor beheer (kamer aangemaakt, deelname, naamswijziging). Op Cloud Run komen
+  // JSON-regels op stdout automatisch als gestructureerde logs in Cloud Logging terecht.
+  const auditLog =
+    typeof options.auditLog === 'function'
+      ? options.auditLog
+      : (event, fields) => {
+          console.log(JSON.stringify({ severity: 'NOTICE', message: event, event, ...fields }));
+        };
+
+  function failsBotCheck(body) {
+    if (!botChecks) return false;
+    if (body && typeof body.hp === 'string' && body.hp.trim() !== '') return true;
+    const formMs = Number(body && body.formMs);
+    return !Number.isFinite(formMs) || formMs < MIN_FORM_MS;
+  }
+
+  function openRoomsForIp(ip) {
+    const set = roomsByIp.get(ip);
+    if (!set) return 0;
+    for (const code of Array.from(set)) {
+      if (!engine.getRoom(code)) set.delete(code);
+    }
+    if (set.size === 0) roomsByIp.delete(ip);
+    return set.size;
+  }
+
+  function trackConnection(ip) {
+    const current = connectionsPerIp.get(ip) || 0;
+    if (current >= maxConnectionsPerIp) return null;
+    connectionsPerIp.set(ip, current + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const n = (connectionsPerIp.get(ip) || 1) - 1;
+      if (n <= 0) connectionsPerIp.delete(ip);
+      else connectionsPerIp.set(ip, n);
+    };
+  }
 
   function isAdminAuthorized(req) {
     const provided = req.headers['x-admin-key'];
