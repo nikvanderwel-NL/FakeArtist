@@ -6,9 +6,10 @@ Gebaseerd op en heropgebouwd vanuit [`alenros/fake-artist`](https://github.com/a
 
 ## Snel starten (lokaal testen)
 
-Je hebt alleen **Node.js** nodig (geen `npm install` of externe database vereist):
+Je hebt alleen **Node.js** nodig (geen `npm install` of externe database vereist). Voer de commando's hieronder uit in de map `fake-artist/`:
 
 ```powershell
+cd fake-artist
 node server.js
 ```
 
@@ -69,11 +70,11 @@ gcloud secrets add-iam-policy-binding fake-artist-admin-key --member="serviceAcc
 
 ### Uitrollen
 
-Vanuit deze map:
+Vanuit de root van de repository (de app staat in de submap `fake-artist/`):
 
 ```powershell
 gcloud run deploy fake-artist `
-  --source . `
+  --source fake-artist `
   --region europe-west4 `
   --allow-unauthenticated `
   --execution-environment gen2 `
@@ -87,7 +88,15 @@ gcloud run deploy fake-artist `
 
 Na afloop toont gcloud de URL (`https://fake-artist-….run.app`).
 
-**Automatisch uitrollen bij elke push:** koppel in de Cloud Console bij je Cloud Run-service via *Continuous deployment / Connect repo* deze GitHub-repository (branch `main`, build type *Dockerfile*). De instellingen hierboven blijven behouden.
+**Automatisch uitrollen bij elke push:** koppel in de Cloud Console bij je Cloud Run-service via *Continuous deployment / Connect repo* deze GitHub-repository (branch `main`, build type *Dockerfile*, Dockerfile-locatie `/fake-artist/Dockerfile`). Zet bij *Included files* `fake-artist/**`, zodat wijzigingen aan andere apps in deze repository Fake Artist niet opnieuw uitrollen. De instellingen hierboven blijven behouden.
+
+Een nieuwe versie eerst veilig testen zonder dat spelers er last van hebben:
+
+```powershell
+gcloud run deploy fake-artist --source fake-artist --region europe-west4 --no-traffic --tag test
+# test op de getoonde https://test---fake-artist-….run.app en zet hem daarna live:
+gcloud run services update-traffic fake-artist --region europe-west4 --to-latest
+```
 
 **Kosten:** met `--min-instances 0` schaalt de service naar nul als niemand speelt; voor een paar spelavonden per maand blijf je doorgaans binnen het gratis tegoed van Cloud Run. Controleer de actuele prijzen op de site van Google. Na een stille periode duurt het eerste openen een paar seconden (koude start); met `--min-instances 1` voorkom je dat, maar dan betaal je een paar euro per maand.
 
